@@ -28,4 +28,3 @@ def test_invalid_endpoint():
     response = client.get("/invalid")
 
     assert response.status_code == 404
-
