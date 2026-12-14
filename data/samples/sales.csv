@@ -1,0 +1,21 @@
+order_id,order_date,product,category,region,quantity,unit_price,revenue,cost,profit
+1001,2026-01-05,Laptop,Computers,Lagos,2,1200,2400,1800,600
+1002,2026-01-07,Monitor,Accessories,Abuja,3,350,1050,750,300
+1003,2026-01-10,Keyboard,Accessories,Lagos,5,80,400,250,150
+1004,2026-01-12,Laptop,Computers,Port Harcourt,1,1200,1200,900,300
+1005,2026-01-15,Mouse,Accessories,Abuja,4,45,180,100,80
+1006,2026-02-03,Smartphone,Mobile,Kano,3,800,2400,1800,600
+1007,2026-02-06,Tablet,Mobile,Lagos,2,600,1200,900,300
+1008,2026-02-09,Monitor,Accessories,Ibadan,4,350,1400,1000,400
+1009,2026-02-12,Laptop,Computers,Abuja,3,1200,3600,2700,900
+1010,2026-02-15,Headphones,Accessories,Kano,5,100,500,300,200
+1011,2026-03-02,Smartphone,Mobile,Lagos,4,800,3200,2400,800
+1012,2026-03-05,Keyboard,Accessories,Ibadan,6,80,480,300,180
+1013,2026-03-08,Tablet,Mobile,Port Harcourt,3,600,1800,1350,450
+1014,2026-03-12,Mouse,Accessories,Lagos,8,45,360,200,160
+1015,2026-03-18,Laptop,Computers,Kano,2,1200,2400,1800,600
+1016,2026-04-01,Monitor,Accessories,Lagos,5,350,1750,1250,500
+1017,2026-04-04,Smartphone,Mobile,Abuja,2,800,1600,1200,400
+1018,2026-04-08,Headphones,Accessories,Port Harcourt,7,100,700,420,280
+1019,2026-04-12,Tablet,Mobile,Ibadan,4,600,2400,1800,600
+1020,2026-04-16,Laptop,Computers,Lagos,4,1200,4800,3600,1200
