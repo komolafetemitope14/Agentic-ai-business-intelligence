@@ -407,4 +407,3 @@ def test_result_contract_does_not_prove_sql_safety():
     )
 
     assert result.is_valid
-

@@ -163,4 +163,3 @@ class SQLParserService:
             )
 
         return statement
-

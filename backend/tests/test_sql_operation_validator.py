@@ -508,4 +508,3 @@ def test_error_does_not_expose_sql(
     assert "sensitive_customer_records" not in (
         str(caught.value)
     )
-

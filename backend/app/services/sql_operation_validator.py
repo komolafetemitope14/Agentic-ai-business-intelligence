@@ -168,4 +168,3 @@ class SQLOperationValidator:
                         SQLValidationErrorCode.UNSUPPORTED_EXPRESSION,
                         "Only SELECT subqueries are supported.",
                     )
-

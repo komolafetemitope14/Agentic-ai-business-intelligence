@@ -197,4 +197,3 @@ class SQLValidationResult(BaseModel):
     @property
     def violation_count(self) -> int:
         return len(self.violations)
-

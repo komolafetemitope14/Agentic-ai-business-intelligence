@@ -505,4 +505,3 @@ def test_parser_returns_independent_expressions(parser):
     assert first == second
 
     assert first is not second
-
