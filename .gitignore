@@ -24,6 +24,10 @@ share/python-wheels/
 *.egg
 MANIFEST
 
+# Track frontend application libraries
+!/frontend/src/lib/
+!/frontend/src/lib/**/
+
 # PyInstaller
 *.manifest
 *.spec
@@ -160,7 +164,7 @@ __marimo__/
 .DS_Store
 Thumbs.db
 
-# Future frontend dependencies and builds
+# Frontend dependencies and builds
 node_modules/
 .next/
 out/
