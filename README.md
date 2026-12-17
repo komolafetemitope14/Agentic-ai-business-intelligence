@@ -178,7 +178,7 @@ Upload `data/samples/sales.csv` through the Datasets page to explore the platfor
 - Live Gemini integration verified.
 - End-to-end AI analysis through the frontend verified.
 - TypeScript and ESLint validation passed.
-- Frontend automated testing and production build verification in progress.
+- 25 frontend automated tests passed; production build verified.
 
 Run backend tests:
 
@@ -216,7 +216,7 @@ Authentication, authorization and production-grade security hardening remain pla
 | 7 | AI evaluation and observability | Planned |
 | 8 | Security, deployment and production readiness | Planned |
 
-**Current milestone:** Frontend testing, reliability improvements and production build validation.
+**Current milestone:** Frontend integration and preparation for Retrieval-Augmented Generation (RAG).
 
 ## Author
 
