@@ -10,6 +10,11 @@ import type {
   AnalysisResponse,
 } from "@/types/api";
 
+import type {
+  AgentAnalysisRequest,
+  AgentAnalysisResponse,
+} from "@/types/agent";
+
 const API_BASE = "/api/backend";
 const DATASETS_PATH = "/api/v1/datasets";
 
@@ -59,13 +64,17 @@ async function request<T>(
 
       const detail = payload?.detail;
 
-      let message = `Request failed (${response.status}).`;
+      let message =
+        `Request failed (${response.status}).`;
+
       let code = "api_error";
 
       if (typeof detail === "string") {
         message = detail;
       } else if (Array.isArray(detail)) {
-        message = "The submitted request is invalid.";
+        message =
+          "The submitted request is invalid.";
+
         code = "validation_error";
       } else if (
         detail &&
@@ -123,8 +132,13 @@ async function request<T>(
   }
 }
 
-function datasetPath(datasetId: string): string {
-  return `${DATASETS_PATH}/${encodeURIComponent(datasetId)}`;
+function datasetPath(
+  datasetId: string
+): string {
+  return (
+    `${DATASETS_PATH}/` +
+    encodeURIComponent(datasetId)
+  );
 }
 
 export const api = {
@@ -213,6 +227,23 @@ export const api = {
         body: JSON.stringify(payload),
       },
       180000
+    );
+  },
+
+  analyzeWithAgent(
+    datasetId: string,
+    payload: AgentAnalysisRequest
+  ): Promise<AgentAnalysisResponse> {
+    return request<AgentAnalysisResponse>(
+      `${datasetPath(datasetId)}/agent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      },
+      240000
     );
   },
 };
