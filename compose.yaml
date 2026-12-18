@@ -1,0 +1,126 @@
+name: agentic-bi-local
+
+services:
+
+  backend:
+
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+
+    image: agentic-bi-backend:local
+
+    init: true
+
+    environment:
+      APP_ENVIRONMENT: "development"
+
+      API_ALLOWED_HOSTS: '["backend","localhost","127.0.0.1"]'
+      API_DOCS_ENABLED: "false"
+
+      AUTH_MODE: "disabled"
+
+      API_PROTECTION_RATE_LIMIT_ENABLED: "true"
+      API_PROTECTION_GENERAL_REQUESTS_PER_MINUTE: "120"
+      API_PROTECTION_AI_REQUESTS_PER_MINUTE: "10"
+      API_PROTECTION_LOG_REQUESTS: "true"
+
+      LLM_PROVIDER: "gemini"
+      GEMINI_MODEL: "gemini-3.5-flash-lite"
+      GEMINI_API_KEY: ""
+      OPENAI_API_KEY: ""
+
+      EMBEDDING_DEVICE: "cpu"
+      EMBEDDING_BATCH_SIZE: "16"
+      EMBEDDING_LOCAL_FILES_ONLY: "true"
+
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+
+      HF_HOME: "/app/model-cache"
+
+      QDRANT_STORAGE_PATH: "/app/data/processed/qdrant"
+
+      LANGSMITH_TRACING: "false"
+      LANGCHAIN_TRACING_V2: "false"
+      LANGSMITH_API_KEY: ""
+
+    expose:
+      - "8000"
+
+    volumes:
+      - datasets:/app/data/uploads
+      - qdrant:/app/data/processed/qdrant
+      - model-cache:/app/model-cache
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; r = urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5); assert r.status == 200"
+      interval: 15s
+      timeout: 8s
+      retries: 5
+      start_period: 30s
+
+    networks:
+      - bi-network
+
+  frontend:
+
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+
+    image: agentic-bi-frontend:local
+
+    init: true
+
+    environment:
+      NODE_ENV: "production"
+      HOSTNAME: "0.0.0.0"
+      PORT: "3000"
+      BACKEND_URL: "http://backend:8000"
+
+    ports:
+      - "127.0.0.1:3002:3000"
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/backend/health').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"
+      interval: 15s
+      timeout: 8s
+      retries: 5
+      start_period: 20s
+
+    networks:
+      - bi-network
+
+volumes:
+  datasets:
+  qdrant:
+  model-cache:
+
+networks:
+  bi-network:
+    driver: bridge
