@@ -1,9 +1,6 @@
-from statistics import mean
-
 import pytest
 
 from backend.app.core.config import (
-    PROJECT_ROOT,
     Settings,
 )
 
@@ -31,56 +28,24 @@ from backend.app.services.rag.context_builder import (
     KnowledgeContextBuilder,
 )
 
+from backend.evaluation.benchmark import (
+    load_benchmark,
+)
 
-EVALUATION_CASES = (
-    (
-        "How is total revenue calculated?",
-        "business_metrics.md",
-    ),
-    (
-        "What is the formula for average order value?",
-        "business_metrics.md",
-    ),
-    (
-        "How do we calculate profit margin?",
-        "business_metrics.md",
-    ),
-    (
-        "What does the quantity column represent?",
-        "sales_data_dictionary.txt",
-    ),
-    (
-        "What does the order_id column identify?",
-        "sales_data_dictionary.txt",
-    ),
-    (
-        "What does the unit_price field mean?",
-        "sales_data_dictionary.txt",
-    ),
-    (
-        "Which regions are underperforming according "
-        "to our business performance policy?",
-        "performance_policy.md",
-    ),
-    (
-        "What profit margin is classified as healthy?",
-        "performance_policy.md",
-    ),
-    (
-        "What revenue threshold defines a "
-        "high-performing region?",
-        "performance_policy.md",
-    ),
-    (
-        "What should management investigate when "
-        "a region is underperforming?",
-        "performance_policy.md",
-    ),
+from backend.evaluation.rag_evaluator import (
+    RAGEvaluator,
+    summarize_retrieval,
 )
 
 
 @pytest.fixture(scope="module")
-def retrieval_service():
+def benchmark():
+
+    return load_benchmark()
+
+
+@pytest.fixture(scope="module")
+def retrieval_service(benchmark):
 
     settings = Settings(
         _env_file=None,
@@ -103,13 +68,11 @@ def retrieval_service():
         )
 
         result = indexer.index_directory(
-            PROJECT_ROOT
-            / "data"
-            / "samples"
-            / "knowledge"
+            benchmark.knowledge_path
         )
 
         assert result.document_count == 3
+
         assert result.chunk_count > 0
 
         assert (
@@ -124,71 +87,48 @@ def retrieval_service():
         )
 
 
-def test_retrieval_quality(retrieval_service):
+def test_retrieval_quality(
+    retrieval_service,
+    benchmark,
+):
 
-    first_hits = []
-    top_three_hits = []
-    reciprocal_ranks = []
-    latencies = []
-
-    print("\n=== RAG RETRIEVAL EVALUATION ===")
-
-    for question, expected in EVALUATION_CASES:
-
-        result = retrieval_service.retrieve(
-            question=question,
-            top_k=3,
-            score_threshold=0.25,
-        )
-
-        filenames = [
-            match.filename
-            for match in result.matches
-        ]
-
-        rank = (
-            filenames.index(expected) + 1
-            if expected in filenames
-            else 0
-        )
-
-        first_hits.append(int(rank == 1))
-        top_three_hits.append(int(rank > 0))
-
-        reciprocal_ranks.append(
-            1 / rank if rank else 0
-        )
-
-        latencies.append(result.latency_ms)
-
-        print(f"\nQuestion: {question}")
-        print(f"Expected: {expected}")
-        print(f"Retrieved: {filenames}")
-        print(f"Relevant rank: {rank}")
-        print(
-            f"Latency: {result.latency_ms:.3f} ms"
-        )
-
-    hit_at_one = mean(first_hits)
-    hit_at_three = mean(top_three_hits)
-    mrr = mean(reciprocal_ranks)
-
-    print("\n=== EVALUATION SUMMARY ===")
-
-    print(f"Questions: {len(EVALUATION_CASES)}")
-    print(f"Hit@1: {hit_at_one:.2%}")
-    print(f"Hit@3: {hit_at_three:.2%}")
-    print(f"MRR: {mrr:.4f}")
-    print(
-        f"Mean latency: {mean(latencies):.3f} ms"
+    evaluator = RAGEvaluator(
+        retrieval_service
     )
 
-    assert hit_at_one >= 0.60
-    assert hit_at_three >= 0.80
-    assert mrr >= 0.65
+    results = evaluator.evaluate_all(
+        benchmark.retrieval_cases
+    )
+
+    summary = summarize_retrieval(
+        results
+    )
+
+    print("\n=== RAG EVALUATION SUMMARY ===")
+
+    for name, value in summary.items():
+
+        print(f"{name}: {value}")
+
+    assert summary["retrieval_cases"] == 10
+
+    assert summary["abstention_cases"] == 1
+
+    assert summary["error_cases"] == 0
+
+    # Preserve the original regression thresholds.
+    assert summary["hit_at_1"] >= 0.60
+
+    assert summary["hit_at_3"] >= 0.80
+
+    assert summary["mrr_at_k"] >= 0.65
+
+    assert summary["abstention_accuracy"] == 1.0
 
 
-def test_llamaindex_retrieval(retrieval_service):
+def test_llamaindex_retrieval(
+    retrieval_service,
+):
 
     retriever = BusinessKnowledgeRetriever(
         retrieval_service=retrieval_service,
@@ -213,7 +153,9 @@ def test_llamaindex_retrieval(retrieval_service):
     )
 
 
-def test_knowledge_context(retrieval_service):
+def test_knowledge_context(
+    retrieval_service,
+):
 
     retriever = BusinessKnowledgeRetriever(
         retrieval_service=retrieval_service,
@@ -229,7 +171,9 @@ def test_knowledge_context(retrieval_service):
     )
 
     assert context.status == "available"
+
     assert context.sources
+
     assert len(context.context) <= 12000
 
     source_ids = [
@@ -248,11 +192,18 @@ def test_knowledge_context(retrieval_service):
 
 def test_strict_threshold_abstention(
     retrieval_service,
+    benchmark,
 ):
+
+    case = next(
+        case
+        for case in benchmark.retrieval_cases
+        if case.expect_abstention
+    )
 
     retriever = BusinessKnowledgeRetriever(
         retrieval_service=retrieval_service,
-        score_threshold=0.99,
+        score_threshold=case.score_threshold,
     )
 
     builder = KnowledgeContextBuilder(
@@ -260,12 +211,13 @@ def test_strict_threshold_abstention(
     )
 
     context = builder.build(
-        "How do astronauts repair satellites "
-        "in outer space?"
+        case.question
     )
 
     assert context.status == "no_matches"
+
     assert not context.sources
+
     assert not context.context
 
 
@@ -278,7 +230,9 @@ def test_embedding_dimension_environment(
         "384",
     )
 
-    settings = Settings(_env_file=None)
+    settings = Settings(
+        _env_file=None
+    )
 
     assert settings.embedding_dimensions == 384
 
@@ -288,4 +242,7 @@ def test_embedding_dimension_environment(
     )
 
     with pytest.raises(ValueError):
-        Settings(_env_file=None)
+
+        Settings(
+            _env_file=None
+        )
