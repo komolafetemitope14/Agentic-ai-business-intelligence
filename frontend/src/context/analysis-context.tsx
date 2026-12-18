@@ -20,6 +20,8 @@ import type {
 export interface AnalysisEntry {
   id: string;
   question: string;
+  includeExamples: boolean;
+  useKnowledge: boolean;
   response: AnalysisResponse | null;
   error: string | null;
   status: "pending" | "completed" | "failed";
@@ -32,7 +34,8 @@ interface AnalysisContextValue {
   latestResult: SuccessfulAnalysisResponse | null;
   submitQuestion: (
     question: string,
-    includeExamples?: boolean
+    includeExamples?: boolean,
+    useKnowledge?: boolean
   ) => Promise<void>;
   clearHistory: () => void;
 }
@@ -60,7 +63,8 @@ function AnalysisSession({
   const submitQuestion = useCallback(
     async (
       question: string,
-      includeExamples = false
+      includeExamples = false,
+      useKnowledge = false
     ) => {
       const normalizedQuestion = question.trim();
 
@@ -81,6 +85,8 @@ function AnalysisSession({
       const entry: AnalysisEntry = {
         id: entryId,
         question: normalizedQuestion,
+        includeExamples,
+        useKnowledge,
         response: null,
         error: null,
         status: "pending",
@@ -98,6 +104,7 @@ function AnalysisSession({
           {
             question: normalizedQuestion,
             include_examples: includeExamples,
+            use_knowledge: useKnowledge,
           }
         );
 
@@ -150,7 +157,11 @@ function AnalysisSession({
   let latestResult:
     SuccessfulAnalysisResponse | null = null;
 
-  for (let index = entries.length - 1; index >= 0; index--) {
+  for (
+    let index = entries.length - 1;
+    index >= 0;
+    index--
+  ) {
     const response = entries[index].response;
 
     if (response?.status === "success") {

@@ -1,0 +1,15 @@
+# CUDA-enabled PyTorch installation profile.
+#
+# Select the official PyTorch CUDA wheel index
+# according to the target NVIDIA GPU and driver.
+#
+# Installation requires an explicit index URL:
+#
+# uv pip install -r backend/requirements-cuda.txt \
+#     --index-url <compatible-pytorch-cuda-index>
+#
+# Install shared application requirements afterward.
+#
+# Verify torch.cuda.is_available() before deployment.
+
+torch==2.16.0

@@ -14,16 +14,30 @@ import {
   Sparkles,
 } from "lucide-react";
 
+import { KnowledgeSources } from "@/components/results/knowledge-sources";
+
 import type {
   JsonValue,
   SuccessfulAnalysisResponse,
 } from "@/types/api";
 
+interface AnalysisResultProps {
+  result: SuccessfulAnalysisResponse;
+}
+
 const PAGE_SIZE = 10;
 
+function formatDuration(milliseconds: number) {
+  if (milliseconds >= 1000) {
+    return `${(milliseconds / 1000).toFixed(2)} s`;
+  }
+
+  return `${milliseconds.toFixed(2)} ms`;
+}
+
 function formatCell(value: JsonValue): string {
-  if (value === null || value === undefined) {
-    return "—";
+  if (value === null) {
+    return "NULL";
   }
 
   if (typeof value === "object") {
@@ -33,21 +47,15 @@ function formatCell(value: JsonValue): string {
   return String(value);
 }
 
-function formatDuration(milliseconds: number): string {
-  return `${(milliseconds / 1000).toFixed(2)} s`;
-}
-
-interface AnalysisResultProps {
-  result: SuccessfulAnalysisResponse;
-}
-
 export function AnalysisResult({
   result,
 }: AnalysisResultProps) {
   const [page, setPage] = useState(0);
 
   const [copyStatus, setCopyStatus] =
-    useState<"idle" | "copied" | "failed">("idle");
+    useState<"idle" | "copied" | "failed">(
+      "idle"
+    );
 
   const execution = result.execution;
   const explanation = result.explanation;
@@ -99,7 +107,9 @@ export function AnalysisResult({
     },
     {
       label: "Query execution",
-      value: `${execution.execution_time_ms.toFixed(2)} ms`,
+      value: formatDuration(
+        execution.execution_time_ms
+      ),
     },
     {
       label: "Explanation generation",
@@ -115,11 +125,13 @@ export function AnalysisResult({
     },
     {
       label: "SQL generation tokens",
-      value: metadata.total_tokens ?? "Unavailable",
+      value:
+        metadata.total_tokens ?? "Unavailable",
     },
     {
       label: "Explanation tokens",
-      value: explanation.total_tokens ?? "Unavailable",
+      value:
+        explanation.total_tokens ?? "Unavailable",
     },
     {
       label: "Prompt strategy",
@@ -128,6 +140,24 @@ export function AnalysisResult({
     {
       label: "Prompt version",
       value: metadata.prompt_version,
+    },
+    {
+      label: "Knowledge retrieval",
+      value:
+        result.knowledge?.status.replaceAll(
+          "_",
+          " "
+        ) ?? "Unavailable",
+    },
+    {
+      label: "Knowledge preparation",
+      value:
+        result.knowledge &&
+        result.knowledge.status !== "disabled"
+          ? formatDuration(
+              result.knowledge.latency_ms
+            )
+          : "Not applicable",
     },
   ];
 
@@ -153,8 +183,9 @@ export function AnalysisResult({
           >
             <AlertTriangle className="size-5 shrink-0" />
 
-            The AI explanation was unavailable.
-            Database results are still available below.
+            A reliable AI explanation was
+            unavailable. Database results are
+            still available below.
           </div>
         )}
 
@@ -164,7 +195,8 @@ export function AnalysisResult({
           </p>
         )}
 
-        {explanation.explanation.insights.length > 0 && (
+        {explanation.explanation.insights.length >
+          0 && (
           <div className="mt-5">
             <h4 className="text-sm font-semibold">
               Key insights
@@ -182,11 +214,11 @@ export function AnalysisResult({
           </div>
         )}
 
-        {explanation.explanation.limitations.length > 0 && (
+        {explanation.explanation.limitations.length >
+          0 && (
           <div className="mt-5 rounded-lg bg-slate-50 p-4">
             <h4 className="flex items-center gap-2 text-sm font-semibold">
               <Info className="size-4" />
-
               Limitations
             </h4>
 
@@ -212,15 +244,18 @@ export function AnalysisResult({
         <p className="mt-4 text-xs text-slate-500">
           AI-generated interpretations may contain
           errors. Verify important conclusions against
-          the database results.
+          the database results and relevant sources.
         </p>
       </section>
+
+      <KnowledgeSources
+        knowledge={result.knowledge}
+      />
 
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="flex items-center gap-2 font-semibold">
             <Code2 className="size-5 text-blue-600" />
-
             Generated SQL
           </h3>
 
@@ -242,7 +277,8 @@ export function AnalysisResult({
         <div className="mt-3 flex items-center gap-2 text-xs font-medium text-emerald-700">
           <CheckCircle2 className="size-4" />
 
-          Query passed backend validation and execution.
+          Query passed backend validation
+          and execution.
         </div>
 
         <pre className="mt-4 overflow-x-auto rounded-lg bg-slate-950 p-4 text-sm leading-6 text-slate-100">
@@ -253,7 +289,6 @@ export function AnalysisResult({
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <h3 className="flex items-center gap-2 font-semibold">
           <Database className="size-5 text-blue-600" />
-
           Database results
         </h3>
 
@@ -298,21 +333,25 @@ export function AnalysisResult({
                 </thead>
 
                 <tbody className="divide-y divide-slate-200">
-                  {visibleRows.map((row, rowIndex) => (
-                    <tr
-                      key={start + rowIndex}
-                      className="hover:bg-slate-50"
-                    >
-                      {row.map((value, columnIndex) => (
-                        <td
-                          key={columnIndex}
-                          className="max-w-sm break-words px-4 py-3 text-slate-700"
-                        >
-                          {formatCell(value)}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
+                  {visibleRows.map(
+                    (row, rowIndex) => (
+                      <tr
+                        key={start + rowIndex}
+                        className="hover:bg-slate-50"
+                      >
+                        {row.map(
+                          (value, columnIndex) => (
+                            <td
+                              key={columnIndex}
+                              className="max-w-sm break-words px-4 py-3 text-slate-700"
+                            >
+                              {formatCell(value)}
+                            </td>
+                          )
+                        )}
+                      </tr>
+                    )
+                  )}
                 </tbody>
               </table>
             </div>

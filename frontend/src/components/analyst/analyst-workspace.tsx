@@ -1,52 +1,57 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 
 import {
-  useState,
-  type FormEvent,
-} from "react";
-
-import {
-  AlertCircle,
   ArrowRight,
-  Bot,
+  BookOpen,
   Database,
   Loader2,
-  MessageSquare,
   Send,
-  ShieldCheck,
   Sparkles,
   Trash2,
-  UserRound,
+  AlertTriangle,
 } from "lucide-react";
 
-import {
-  useDataset,
-} from "@/context/dataset-context";
+import { useDataset } from "@/context/dataset-context";
+import { useAnalysis } from "@/context/analysis-context";
 
-import {
-  useAnalysis,
-} from "@/context/analysis-context";
+import { AnalysisResult } from "@/components/results/analysis-result";
+import { KnowledgeSources } from "@/components/results/knowledge-sources";
 
-import {
-  AnalysisResult,
-} from "@/components/results/analysis-result";
-
-const MAX_QUESTION_LENGTH = 2000;
-
-const exampleQuestions = [
-  "What is the total revenue?",
-  "Which region generates the highest revenue?",
-  "What are the top three products by revenue?",
-  "What is the overall profit margin?",
+const EXAMPLE_QUESTIONS = [
+  {
+    question: "What is the total revenue?",
+    useKnowledge: false,
+  },
+  {
+    question: "Which product generates the most revenue?",
+    useKnowledge: false,
+  },
+  {
+    question: "What is the overall profit margin?",
+    useKnowledge: false,
+  },
+  {
+    question: "Show total revenue by region.",
+    useKnowledge: false,
+  },
+  {
+    question:
+      "Which regions are underperforming according to our business performance policy?",
+    useKnowledge: true,
+  },
+  {
+    question:
+      "Is our overall profit margin healthy according to our business policy?",
+    useKnowledge: true,
+  },
 ];
 
 export function AnalystWorkspace() {
-  const {
-    activeDataset,
-    isRestoring,
-  } = useDataset();
+  const { activeDataset, isRestoring } =
+    useDataset();
 
   const {
     entries,
@@ -55,62 +60,36 @@ export function AnalystWorkspace() {
     clearHistory,
   } = useAnalysis();
 
-  const [question, setQuestion] =
-    useState("");
-
+  const [question, setQuestion] = useState("");
   const [includeExamples, setIncludeExamples] =
+    useState(false);
+
+  const [useKnowledge, setUseKnowledge] =
     useState(false);
 
   const [consent, setConsent] =
     useState(false);
 
-  const [formError, setFormError] =
-    useState<string | null>(null);
+  const canSubmit =
+    Boolean(activeDataset) &&
+    question.trim().length > 0 &&
+    question.trim().length <= 2000 &&
+    consent &&
+    !isAnalyzing;
 
-  async function handleSubmit(
-    event: FormEvent<HTMLFormElement>
-  ) {
-    event.preventDefault();
-
-    if (isAnalyzing || !activeDataset) {
+  async function handleSubmit() {
+    if (!canSubmit) {
       return;
     }
 
-    const normalizedQuestion = question.trim();
+    const submittedQuestion = question.trim();
 
-    if (!normalizedQuestion) {
-      setFormError(
-        "Enter a business question."
-      );
-
-      return;
-    }
-
-    if (
-      normalizedQuestion.length >
-      MAX_QUESTION_LENGTH
-    ) {
-      setFormError(
-        "The question must not exceed 2,000 characters."
-      );
-
-      return;
-    }
-
-    if (!consent) {
-      setFormError(
-        "Confirm that the dataset is suitable for external AI processing."
-      );
-
-      return;
-    }
-
-    setFormError(null);
     setQuestion("");
 
     await submitQuestion(
-      normalizedQuestion,
-      includeExamples
+      submittedQuestion,
+      includeExamples,
+      useKnowledge
     );
   }
 
@@ -118,10 +97,9 @@ export function AnalystWorkspace() {
     return (
       <div
         role="status"
-        className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-500"
+        className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500"
       >
         <Loader2 className="size-5 animate-spin text-blue-600" />
-
         Restoring analytical workspace...
       </div>
     );
@@ -137,16 +115,15 @@ export function AnalystWorkspace() {
         </h2>
 
         <p className="mt-2 text-sm text-slate-500">
-          Upload a dataset before asking
-          your AI business analyst a question.
+          Upload a CSV dataset before asking
+          business questions.
         </p>
 
         <Link
           href="/datasets"
           className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700"
         >
-          Go to datasets
-
+          Upload dataset
           <ArrowRight className="size-4" />
         </Link>
       </section>
@@ -154,14 +131,12 @@ export function AnalystWorkspace() {
   }
 
   return (
-    <div className="space-y-5">
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="rounded-lg bg-blue-50 p-3">
-            <Database className="size-6 text-blue-600" />
-          </div>
+    <div className="space-y-6">
+      <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="flex items-center gap-3">
+          <Database className="size-6 text-blue-600" />
 
-          <div className="min-w-0">
+          <div>
             <p className="text-xs text-slate-500">
               Active dataset
             </p>
@@ -169,269 +144,192 @@ export function AnalystWorkspace() {
             <p className="break-all font-semibold">
               {activeDataset.filename}
             </p>
-
-            <p className="mt-1 text-xs text-slate-500">
-              {activeDataset.summary.row_count} records
-              {" · "}
-              {activeDataset.summary.column_count} columns
-            </p>
           </div>
         </div>
 
-        <button
-          type="button"
-          disabled={
-            isAnalyzing || entries.length === 0
-          }
-          onClick={clearHistory}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-40"
-        >
-          <Trash2 className="size-4" />
-
-          Clear conversation
-        </button>
+        <p className="mt-3 text-sm text-slate-500">
+          {activeDataset.summary.row_count} rows
+          {" · "}
+          {activeDataset.summary.column_count} columns
+        </p>
       </section>
 
-      {entries.length === 0 && (
-        <section className="rounded-xl border border-slate-200 bg-white p-6">
-          <Sparkles className="mb-4 size-8 text-blue-600" />
+      <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="flex items-center gap-2">
+          <Sparkles className="size-5 text-blue-600" />
 
-          <h2 className="text-xl font-semibold">
-            What would you like to discover?
+          <h2 className="font-semibold">
+            Ask your AI business analyst
           </h2>
+        </div>
 
-          <p className="mt-2 text-sm leading-6 text-slate-500">
-            Ask questions about your business data.
-            The AI analyst will generate SQL, execute
-            validated queries and explain the results.
-          </p>
+        <p className="mt-2 text-sm leading-6 text-slate-500">
+          Ask questions about your dataset or enable
+          business knowledge to analyze results
+          using documented business policies.
+        </p>
 
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {exampleQuestions.map((example) => (
+        <div className="mt-5">
+          <h3 className="text-sm font-semibold">
+            Example questions
+          </h3>
+
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {EXAMPLE_QUESTIONS.map((example) => (
               <button
-                key={example}
+                key={example.question}
                 type="button"
+                disabled={isAnalyzing}
                 onClick={() => {
-                  setQuestion(example);
-                  setFormError(null);
+                  setQuestion(example.question);
+                  setUseKnowledge(
+                    example.useKnowledge
+                  );
                 }}
-                className="flex items-start gap-3 rounded-lg border border-slate-200 p-4 text-left text-sm text-slate-700 hover:border-blue-300 hover:bg-blue-50"
+                className="rounded-lg border border-slate-200 p-3 text-left text-sm leading-5 hover:border-blue-300 hover:bg-blue-50 disabled:opacity-50"
               >
-                <MessageSquare className="mt-0.5 size-4 shrink-0 text-blue-600" />
+                {example.useKnowledge && (
+                  <span className="mb-2 flex items-center gap-1 text-xs font-semibold text-blue-700">
+                    <BookOpen className="size-3" />
+                    Business knowledge
+                  </span>
+                )}
 
-                {example}
+                {example.question}
               </button>
             ))}
           </div>
-        </section>
-      )}
-
-      {entries.map((entry) => (
-        <article
-          key={entry.id}
-          className="space-y-4"
-        >
-          <div className="flex items-start justify-end gap-3">
-            <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-tr-sm bg-blue-600 px-5 py-4 text-sm leading-6 text-white">
-              {entry.question}
-            </div>
-
-            <div className="rounded-full bg-slate-200 p-2">
-              <UserRound className="size-5 text-slate-600" />
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3">
-            <div className="hidden rounded-full bg-blue-100 p-2 sm:block">
-              <Bot className="size-5 text-blue-700" />
-            </div>
-
-            <div className="min-w-0 flex-1">
-              {entry.status === "pending" && (
-                <div
-                  role="status"
-                  className="rounded-xl border border-blue-200 bg-blue-50 p-5"
-                >
-                  <div className="flex items-center gap-3">
-                    <Loader2 className="size-5 animate-spin text-blue-600" />
-
-                    <p className="font-medium text-blue-800">
-                      Analyzing your question...
-                    </p>
-                  </div>
-
-                  <p className="mt-3 text-sm leading-6 text-blue-700">
-                    The backend is processing your
-                    question, generating SQL and,
-                    where applicable, executing
-                    the query and preparing an explanation.
-                  </p>
-
-                  <p className="mt-2 text-xs text-blue-700">
-                    This may take several seconds.
-                  </p>
-                </div>
-              )}
-
-              {entry.status === "failed" && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 p-5"
-                >
-                  <h3 className="flex items-center gap-2 font-semibold text-red-700">
-                    <AlertCircle className="size-5" />
-
-                    Analysis unsuccessful
-                  </h3>
-
-                  <p className="mt-3 break-words text-sm text-red-700">
-                    {entry.error}
-                  </p>
-
-                  <button
-                    type="button"
-                    disabled={isAnalyzing}
-                    onClick={() => {
-                      setQuestion(entry.question);
-                      setFormError(null);
-                    }}
-                    className="mt-4 rounded-lg border border-red-300 bg-white px-3 py-2 text-sm text-red-700 disabled:opacity-40"
-                  >
-                    Edit or retry question
-                  </button>
-                </div>
-              )}
-
-              {entry.response?.status === "success" && (
-                <AnalysisResult
-                  result={entry.response}
-                />
-              )}
-
-              {entry.response &&
-                entry.response.status !== "success" && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
-                    <h3 className="font-semibold text-amber-800">
-                      {entry.response.status ===
-                      "clarification_required"
-                        ? "Clarification required"
-                        : "Question not supported"}
-                    </h3>
-
-                    <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-amber-900">
-                      {entry.response.message}
-                    </p>
-
-                    <p className="mt-3 text-xs text-amber-700">
-                      No SQL query was executed.
-                    </p>
-                  </div>
-                )}
-            </div>
-          </div>
-        </article>
-      ))}
-
-      <form
-        onSubmit={handleSubmit}
-        className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-      >
-        <label
-          htmlFor="business-question"
-          className="text-sm font-semibold"
-        >
-          Ask a business question
-        </label>
-
-        <textarea
-          id="business-question"
-          value={question}
-          onChange={(event) => {
-            setQuestion(event.target.value);
-            setFormError(null);
-          }}
-          disabled={isAnalyzing}
-          maxLength={MAX_QUESTION_LENGTH}
-          rows={4}
-          placeholder="For example, what is the total profit?"
-          className="mt-3 w-full resize-y rounded-lg border border-slate-300 p-4 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"
-        />
-
-        <div className="mt-2 text-right text-xs text-slate-500">
-          {question.length} / {MAX_QUESTION_LENGTH}
         </div>
 
-        <label className="mt-3 flex items-start gap-3 text-sm text-slate-600">
-          <input
-            type="checkbox"
-            checked={includeExamples}
-            disabled={isAnalyzing}
-            onChange={(event) =>
-              setIncludeExamples(event.target.checked)
-            }
-            className="mt-1 size-4 accent-blue-600"
-          />
+        <form
+          className="mt-6 space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleSubmit();
+          }}
+        >
+          <div>
+            <label
+              htmlFor="business-question"
+              className="text-sm font-semibold"
+            >
+              Business question
+            </label>
 
-          <span>
-            Use few-shot SQL examples
+            <textarea
+              id="business-question"
+              value={question}
+              onChange={(event) =>
+                setQuestion(event.target.value)
+              }
+              disabled={isAnalyzing}
+              maxLength={2000}
+              rows={4}
+              placeholder="Ask a question about your business data..."
+              className="mt-2 w-full resize-y rounded-lg border border-slate-300 p-3 text-sm outline-none focus:border-blue-500 disabled:bg-slate-50"
+            />
 
-            <span className="mt-1 block text-xs text-slate-500">
-              Adds examples to the AI prompt and may
-              increase token usage.
-            </span>
-          </span>
-        </label>
+            <p className="mt-1 text-right text-xs text-slate-500">
+              {question.length} / 2000
+            </p>
+          </div>
 
-        <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
-          <label className="flex items-start gap-3 text-sm text-amber-900">
+          <label className="flex items-start gap-3 rounded-lg border border-slate-200 p-4">
             <input
               type="checkbox"
-              checked={consent}
+              checked={includeExamples}
               disabled={isAnalyzing}
-              onChange={(event) => {
-                setConsent(event.target.checked);
-                setFormError(null);
-              }}
+              onChange={(event) =>
+                setIncludeExamples(
+                  event.target.checked
+                )
+              }
               className="mt-1 size-4 accent-blue-600"
             />
 
             <span>
-              I confirm that this dataset is suitable
-              for external AI processing.
+              <span className="block text-sm font-semibold">
+                Use few-shot prompting
+              </span>
 
-              <span className="mt-2 block text-xs leading-5">
-                Questions, schema information, generated
-                SQL and selected query results may be
-                transmitted to Gemini. Use synthetic
-                or non-sensitive data during development.
+              <span className="mt-1 block text-xs leading-5 text-slate-500">
+                Include example SQL queries to guide
+                the AI model.
               </span>
             </span>
           </label>
-        </div>
 
-        {formError && (
-          <p
-            role="alert"
-            className="mt-3 text-sm text-red-700"
-          >
-            {formError}
-          </p>
-        )}
+          <label className="flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50 p-4">
+            <input
+              type="checkbox"
+              checked={useKnowledge}
+              disabled={isAnalyzing}
+              onChange={(event) =>
+                setUseKnowledge(
+                  event.target.checked
+                )
+              }
+              className="mt-1 size-4 accent-blue-600"
+            />
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
-          <p className="flex items-center gap-2 text-xs text-slate-500">
-            <ShieldCheck className="size-4 text-emerald-600" />
+            <span>
+              <span className="flex items-center gap-2 text-sm font-semibold text-blue-900">
+                <BookOpen className="size-4" />
+                Use business knowledge (RAG)
+              </span>
 
-            Backend SQL validation enabled
-          </p>
+              <span className="mt-2 block text-xs leading-5 text-blue-800">
+                Retrieve relevant business definitions,
+                performance policies and data dictionary
+                excerpts to inform SQL generation
+                and explanations.
+              </span>
+
+              <span className="mt-2 block text-xs leading-5 text-blue-800">
+                The current knowledge base contains
+                synthetic demonstration policies.
+                Numerical results are calculated from
+                the active dataset.
+              </span>
+            </span>
+          </label>
+
+          <label className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
+            <input
+              type="checkbox"
+              checked={consent}
+              disabled={isAnalyzing}
+              onChange={(event) =>
+                setConsent(event.target.checked)
+              }
+              className="mt-1 size-4 accent-blue-600"
+            />
+
+            <span>
+              <span className="block text-sm font-semibold text-amber-900">
+                External AI processing consent
+              </span>
+
+              <span className="mt-2 block text-xs leading-5 text-amber-800">
+                I understand that my question,
+                dataset schema, generated SQL and
+                selected query results may be sent
+                to an external AI provider.
+                When business knowledge is enabled,
+                retrieved document excerpts may
+                also be transmitted.
+              </span>
+
+              <span className="mt-2 block text-xs font-semibold text-amber-900">
+                Use synthetic or non-sensitive
+                demonstration data only.
+              </span>
+            </span>
+          </label>
 
           <button
             type="submit"
-            disabled={
-              isAnalyzing ||
-              !question.trim() ||
-              !consent
-            }
+            disabled={!canSubmit}
             className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isAnalyzing ? (
@@ -442,16 +340,148 @@ export function AnalystWorkspace() {
 
             {isAnalyzing
               ? "Analyzing..."
-              : "Ask AI Analyst"}
+              : "Analyze question"}
           </button>
-        </div>
-      </form>
+        </form>
+      </section>
 
-      <p className="text-center text-xs leading-5 text-slate-500">
-        Each question is analyzed independently.
-        Previous conversation messages are not
-        automatically included in subsequent AI requests.
-      </p>
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-semibold">
+            Analysis history
+          </h2>
+
+          {entries.length > 0 && (
+            <button
+              type="button"
+              disabled={isAnalyzing}
+              onClick={clearHistory}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium hover:bg-slate-50 disabled:opacity-50"
+            >
+              <Trash2 className="size-4" />
+              Clear history
+            </button>
+          )}
+        </div>
+
+        {entries.length === 0 && (
+          <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+            Your business questions and analysis
+            results will appear here.
+          </div>
+        )}
+
+        {entries.map((entry) => (
+          <article
+            key={entry.id}
+            className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4"
+          >
+            <div className="rounded-lg bg-blue-50 p-4">
+              <p className="text-xs font-semibold text-blue-700">
+                Your question
+              </p>
+
+              <p className="mt-2 whitespace-pre-wrap break-words text-sm font-semibold">
+                {entry.question}
+              </p>
+
+              <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-600">
+                <span>
+                  {entry.includeExamples
+                    ? "Few-shot"
+                    : "Zero-shot"}
+                </span>
+
+                <span>·</span>
+
+                <span>
+                  {entry.useKnowledge
+                    ? "RAG enabled"
+                    : "RAG disabled"}
+                </span>
+              </div>
+            </div>
+
+            {entry.status === "pending" && (
+              <div
+                role="status"
+                className="flex items-center gap-3 rounded-lg bg-white p-5 text-sm text-slate-600"
+              >
+                <Loader2 className="size-5 animate-spin text-blue-600" />
+
+                {entry.useKnowledge
+                  ? "Retrieving business knowledge and analyzing your dataset..."
+                  : "Generating SQL and analyzing your dataset..."}
+              </div>
+            )}
+
+            {entry.status === "failed" && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 p-4"
+              >
+                <div className="flex items-center gap-2 text-sm font-semibold text-red-700">
+                  <AlertTriangle className="size-4" />
+                  Analysis failed
+                </div>
+
+                <p className="mt-2 text-sm text-red-700">
+                  {entry.error}
+                </p>
+
+                <button
+                  type="button"
+                  disabled={isAnalyzing}
+                  onClick={() => {
+                    setQuestion(entry.question);
+                    setIncludeExamples(
+                      entry.includeExamples
+                    );
+                    setUseKnowledge(
+                      entry.useKnowledge
+                    );
+                    setConsent(false);
+                  }}
+                  className="mt-3 rounded-lg border border-red-300 px-3 py-2 text-xs font-semibold text-red-700 disabled:opacity-50"
+                >
+                  Restore question and retry
+                </button>
+              </div>
+            )}
+
+            {entry.response?.status === "success" && (
+              <AnalysisResult
+                result={entry.response}
+              />
+            )}
+
+            {entry.response &&
+              entry.response.status !== "success" && (
+                <>
+                  <div
+                    role="status"
+                    className="rounded-lg border border-amber-200 bg-amber-50 p-4"
+                  >
+                    <h3 className="text-sm font-semibold text-amber-900">
+                      {entry.response.status ===
+                      "clarification_required"
+                        ? "Clarification required"
+                        : "Unsupported question"}
+                    </h3>
+
+                    <p className="mt-2 text-sm leading-6 text-amber-800">
+                      {entry.response.message}
+                    </p>
+                  </div>
+
+                  <KnowledgeSources
+                    knowledge={entry.response.knowledge}
+                  />
+                </>
+              )}
+          </article>
+        ))}
+      </section>
     </div>
   );
 }
