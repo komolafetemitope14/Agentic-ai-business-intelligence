@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+
 import { usePathname } from "next/navigation";
 
 import {
@@ -9,9 +10,11 @@ import {
   Database,
   Sparkles,
   Table2,
+  Workflow,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+
 
 const navigationItems = [
   {
@@ -30,11 +33,17 @@ const navigationItems = [
     icon: Sparkles,
   },
   {
+    label: "Agent Workspace",
+    href: "/agent",
+    icon: Workflow,
+  },
+  {
     label: "Query Results",
     href: "/results",
     icon: Table2,
   },
 ];
+
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -79,7 +88,9 @@ export function Sidebar() {
               <Link
                 key={item.href}
                 href={item.href}
-                aria-current={isActive ? "page" : undefined}
+                aria-current={
+                  isActive ? "page" : undefined
+                }
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-colors",
                   isActive
