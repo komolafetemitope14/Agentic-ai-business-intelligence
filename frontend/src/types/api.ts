@@ -79,6 +79,38 @@ export interface ProductRevenueResponse {
 export interface AnalysisRequest {
   question: string;
   include_examples?: boolean;
+  use_knowledge?: boolean;
+}
+
+export type KnowledgeStatus =
+  | "disabled"
+  | "available"
+  | "no_matches"
+  | "unavailable";
+
+export type CitationStatus =
+  | "not_applicable"
+  | "resolved"
+  | "not_cited"
+  | "invalid";
+
+export interface KnowledgeSource {
+  source_id: string;
+  document_id: string;
+  chunk_id: string;
+  filename: string;
+  page_number: number;
+  chunk_index: number;
+  score: number;
+  excerpt: string;
+}
+
+export interface AnalysisKnowledge {
+  status: KnowledgeStatus;
+  sources: KnowledgeSource[];
+  citations: KnowledgeSource[];
+  latency_ms: number;
+  citation_status: CitationStatus;
 }
 
 export interface GenerationMetadata {
@@ -125,8 +157,9 @@ interface AnalysisResponseBase {
   dataset_id: string;
   question: string;
   message: string;
-  generation_metadata: GenerationMetadata;
+  generation_metadata: GenerationMetadata | null;
   total_latency_ms: number;
+  knowledge: AnalysisKnowledge;
 }
 
 export interface SuccessfulAnalysisResponse
@@ -135,6 +168,7 @@ export interface SuccessfulAnalysisResponse
   sql: string;
   execution: SQLExecutionResult;
   explanation: ExplanationResult;
+  generation_metadata: GenerationMetadata;
 }
 
 export interface IncompleteAnalysisResponse

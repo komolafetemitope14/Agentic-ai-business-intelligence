@@ -11,12 +11,19 @@ from pydantic import (
 from backend.app.schemas.explanation import (
     ExplanationResult,
 )
+
 from backend.app.schemas.generation_metadata import (
     GenerationMetadata,
 )
+
 from backend.app.schemas.sql_execution import (
     SQLExecutionResult,
 )
+
+from backend.app.schemas.knowledge import (
+    KnowledgeSource,
+)
+
 from backend.app.services.question_validation import (
     QuestionValidationError,
     QuestionValidationService,
@@ -39,6 +46,8 @@ class AnalysisRequest(BaseModel):
 
     include_examples: bool = False
 
+    use_knowledge: bool = False
+
     @field_validator("question")
     @classmethod
     def validate_question(cls, value: str) -> str:
@@ -52,6 +61,40 @@ class AnalysisRequest(BaseModel):
             raise ValueError(
                 "The business question is invalid."
             ) from None
+
+
+class AnalysisKnowledge(BaseModel):
+    """Describe knowledge retrieval and citation usage."""
+
+    model_config = ConfigDict(
+        frozen=True,
+        strict=True,
+        extra="forbid",
+        allow_inf_nan=False,
+    )
+
+    status: Literal[
+        "disabled",
+        "available",
+        "no_matches",
+        "unavailable",
+    ] = "disabled"
+
+    sources: tuple[KnowledgeSource, ...] = ()
+
+    citations: tuple[KnowledgeSource, ...] = ()
+
+    latency_ms: float = Field(
+        default=0,
+        ge=0,
+    )
+
+    citation_status: Literal[
+        "not_applicable",
+        "resolved",
+        "not_cited",
+        "invalid",
+    ] = "not_applicable"
 
 
 class AnalysisResponse(BaseModel):
@@ -83,9 +126,13 @@ class AnalysisResponse(BaseModel):
 
     explanation: ExplanationResult | None = None
 
-    generation_metadata: GenerationMetadata
+    generation_metadata: GenerationMetadata | None
 
     total_latency_ms: float = Field(ge=0)
+
+    knowledge: AnalysisKnowledge = Field(
+        default_factory=AnalysisKnowledge,
+    )
 
     @model_validator(mode="after")
     def validate_analysis_state(self):
@@ -96,10 +143,12 @@ class AnalysisResponse(BaseModel):
                 not self.sql
                 or self.execution is None
                 or self.explanation is None
+                or self.generation_metadata is None
             ):
                 raise ValueError(
                     "Successful analysis requires SQL, "
-                    "execution results and an explanation."
+                    "execution results, an explanation "
+                    "and generation metadata."
                 )
 
         else:
@@ -116,5 +165,20 @@ class AnalysisResponse(BaseModel):
                     "Incomplete analysis cannot contain "
                     "executed query results."
                 )
+
+            if self.generation_metadata is None:
+
+                if not (
+                    self.status == "clarification_required"
+                    and self.knowledge.status in (
+                        "no_matches",
+                        "unavailable",
+                    )
+                ):
+                    raise ValueError(
+                        "Generation metadata is required "
+                        "unless knowledge retrieval "
+                        "prevented SQL generation."
+                    )
 
         return self

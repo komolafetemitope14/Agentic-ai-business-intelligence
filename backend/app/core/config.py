@@ -20,7 +20,7 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
-        hide_input_in_errors=True
+        hide_input_in_errors=True,
     )
 
     # Application configuration
@@ -34,14 +34,14 @@ class Settings(BaseSettings):
     app_environment: Literal[
         "development",
         "testing",
-        "production"
+        "production",
     ] = "development"
 
     # LLM provider configuration
 
     llm_provider: Literal[
         "gemini",
-        "openai"
+        "openai",
     ] = "gemini"
 
     # Google Gemini configuration
@@ -61,13 +61,69 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = Field(
         default=30.0,
         gt=0,
-        le=120
+        le=120,
     )
 
     llm_max_retries: int = Field(
         default=2,
         ge=0,
-        le=5
+        le=5,
+    )
+
+    # RAG embedding configuration
+
+    embedding_model: Literal[
+        "sentence-transformers/all-MiniLM-L6-v2"
+    ] = "sentence-transformers/all-MiniLM-L6-v2"
+
+    embedding_device: Literal[
+        "auto",
+        "cpu",
+        "cuda",
+    ] = "auto"
+
+    embedding_batch_size: int = Field(
+        default=16,
+        ge=1,
+        le=128,
+    )
+
+    embedding_dimensions: int = Field(
+        default=384,
+        ge=384,
+        le=384,
+    )
+
+    embedding_local_files_only: bool = True
+
+    # Vector database configuration
+
+    qdrant_collection_name: str = Field(
+        default="business_knowledge_v1",
+        min_length=1,
+        max_length=100,
+        pattern=r"^[A-Za-z0-9_-]+$",
+    )
+
+    qdrant_storage_path: Path = (
+        PROJECT_ROOT
+        / "data"
+        / "processed"
+        / "qdrant"
+    )
+
+    # Semantic retrieval configuration
+
+    retrieval_top_k: int = Field(
+        default=3,
+        ge=1,
+        le=20,
+    )
+
+    retrieval_score_threshold: float = Field(
+        default=0.25,
+        ge=0.0,
+        le=1.0,
     )
 
 
