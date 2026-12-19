@@ -6,6 +6,10 @@ import {
   BackendStatusIndicator,
 } from "@/components/layout/backend-status";
 
+import {
+  AccountControls,
+} from "@/context/session-context";
+
 interface AppShellProps {
   children: ReactNode;
 }
@@ -29,7 +33,10 @@ export function AppShell({
             </p>
           </div>
 
-          <BackendStatusIndicator />
+          <div className="flex flex-wrap items-center gap-4">
+            <BackendStatusIndicator />
+            <AccountControls />
+          </div>
         </header>
 
         <main className="mx-auto w-full max-w-[1600px] flex-1 p-5 md:p-8">

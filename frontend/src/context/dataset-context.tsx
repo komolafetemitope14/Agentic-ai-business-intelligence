@@ -16,8 +16,6 @@ import type {
   DatasetUploadResponse,
 } from "@/types/api";
 
-const STORAGE_KEY = "agentic-bi-active-dataset";
-
 export interface ActiveDataset {
   dataset_id: string;
   filename: string;
@@ -32,9 +30,11 @@ interface StoredDataset {
 interface DatasetContextValue {
   activeDataset: ActiveDataset | null;
   isRestoring: boolean;
+
   selectDataset: (
     dataset: DatasetUploadResponse
   ) => void;
+
   clearDataset: () => void;
 }
 
@@ -45,10 +45,12 @@ const DatasetContext =
 
 interface DatasetProviderProps {
   children: ReactNode;
+  storageKey?: string;
 }
 
 export function DatasetProvider({
   children,
+  storageKey = "agentic-bi-active-dataset",
 }: DatasetProviderProps) {
   const [activeDataset, setActiveDataset] =
     useState<ActiveDataset | null>(null);
@@ -61,22 +63,22 @@ export function DatasetProvider({
 
     async function restoreDataset() {
       try {
-        const storedValue =
-          sessionStorage.getItem(STORAGE_KEY);
+        const value =
+          sessionStorage.getItem(storageKey);
 
-        if (!storedValue) {
+        if (!value) {
           return;
         }
 
         const stored = JSON.parse(
-          storedValue
+          value
         ) as StoredDataset;
 
         if (
           typeof stored.dataset_id !== "string" ||
           typeof stored.filename !== "string"
         ) {
-          sessionStorage.removeItem(STORAGE_KEY);
+          sessionStorage.removeItem(storageKey);
           return;
         }
 
@@ -94,6 +96,12 @@ export function DatasetProvider({
       } catch {
         if (!cancelled) {
           setActiveDataset(null);
+
+          try {
+            sessionStorage.removeItem(storageKey);
+          } catch {
+            // Browser storage may be unavailable.
+          }
         }
       } finally {
         if (!cancelled) {
@@ -107,7 +115,7 @@ export function DatasetProvider({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [storageKey]);
 
   const selectDataset = useCallback(
     (dataset: DatasetUploadResponse) => {
@@ -121,29 +129,28 @@ export function DatasetProvider({
 
       try {
         sessionStorage.setItem(
-          STORAGE_KEY,
+          storageKey,
           JSON.stringify({
             dataset_id: selected.dataset_id,
             filename: selected.filename,
           })
         );
       } catch {
-        // The application remains usable when
-        // browser storage is unavailable.
+        // Browser storage is optional.
       }
     },
-    []
+    [storageKey]
   );
 
   const clearDataset = useCallback(() => {
     setActiveDataset(null);
 
     try {
-      sessionStorage.removeItem(STORAGE_KEY);
+      sessionStorage.removeItem(storageKey);
     } catch {
-      // Browser storage may be unavailable.
+      // Browser storage is optional.
     }
-  }, []);
+  }, [storageKey]);
 
   return (
     <DatasetContext.Provider

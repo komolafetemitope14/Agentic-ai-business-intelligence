@@ -13,7 +13,6 @@ const nextConfig: NextConfig = {
       : undefined,
 
   cacheComponents: true,
-
   partialPrefetching: true,
 
   turbopack: {
@@ -31,14 +30,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/api/backend/health",
-
         destination: `${backendUrl}/health`,
-      },
-      {
-        source: "/api/backend/api/v1/datasets/:path*",
-
-        destination:
-          `${backendUrl}/api/v1/datasets/:path*`,
       },
     ];
   },

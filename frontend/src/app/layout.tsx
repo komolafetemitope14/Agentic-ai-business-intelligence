@@ -4,12 +4,8 @@ import type { ReactNode } from "react";
 import { AppShell } from "@/components/layout/app-shell";
 
 import {
-  DatasetProvider,
-} from "@/context/dataset-context";
-
-import {
-  AnalysisProvider,
-} from "@/context/analysis-context";
+  SessionWorkspace,
+} from "@/context/session-context";
 
 import "./globals.css";
 
@@ -34,18 +30,15 @@ export default function RootLayout({
       lang="en"
       className="h-full antialiased"
       style={{
-        fontFamily:
-          "Arial, Helvetica, sans-serif",
+        fontFamily: "Arial, Helvetica, sans-serif",
       }}
     >
       <body className="min-h-full">
-        <DatasetProvider>
-          <AnalysisProvider>
-            <AppShell>
-              {children}
-            </AppShell>
-          </AnalysisProvider>
-        </DatasetProvider>
+        <SessionWorkspace>
+          <AppShell>
+            {children}
+          </AppShell>
+        </SessionWorkspace>
       </body>
     </html>
   );

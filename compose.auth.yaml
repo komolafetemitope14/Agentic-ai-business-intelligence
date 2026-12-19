@@ -1,0 +1,41 @@
+services:
+  backend:
+    environment:
+      APP_ENVIRONMENT: "development"
+
+      # Authentication
+      AUTH_MODE: "local_jwt"
+      AUTH_ISSUER: "${AUTH_ISSUER:?AUTH_ISSUER is required}"
+      AUTH_AUDIENCE: "${AUTH_AUDIENCE:?AUTH_AUDIENCE is required}"
+      AUTH_PUBLIC_KEY_FILE: "/run/auth0/public-key.pem"
+      AUTH_MAX_TOKEN_LIFETIME_SECONDS: "900"
+
+      # Optional external AI processing
+      LLM_PROVIDER: "gemini"
+      GEMINI_API_KEY: "${BI_GEMINI_API_KEY:-}"
+      GEMINI_MODEL: "${BI_GEMINI_MODEL:-gemini-3.5-flash-lite}"
+
+      # External tracing disabled
+      LANGSMITH_TRACING: "false"
+      LANGCHAIN_TRACING_V2: "false"
+
+    volumes:
+      - type: bind
+        source: ./data/processed/auth0/auth0-docker-public-key.pem
+        target: /run/auth0/public-key.pem
+        read_only: true
+        bind:
+          create_host_path: false
+
+  frontend:
+    environment:
+      BI_AUTH_MODE: "auth0"
+
+      AUTH0_DOMAIN: "${AUTH0_DOMAIN:?AUTH0_DOMAIN is required}"
+      AUTH0_CLIENT_ID: "${AUTH0_CLIENT_ID:?AUTH0_CLIENT_ID is required}"
+      AUTH0_CLIENT_SECRET: "${AUTH0_CLIENT_SECRET:?AUTH0_CLIENT_SECRET is required}"
+      AUTH0_SECRET: "${AUTH0_DOCKER_SECRET:?AUTH0_DOCKER_SECRET is required}"
+      AUTH0_AUDIENCE: "${AUTH_AUDIENCE:?AUTH_AUDIENCE is required}"
+
+      APP_BASE_URL: "http://localhost:3002"
+      BACKEND_URL: "http://backend:8000"
