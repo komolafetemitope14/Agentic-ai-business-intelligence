@@ -1,0 +1,12 @@
+# Install the appropriate PyTorch hardware profile
+# before installing these development requirements.
+
+# Includes shared application dependencies,
+# RAG, LangGraph, LangChain, LangSmith and MCP.
+
+-r requirements-agentic.txt
+
+# Automated testing and coverage
+pytest==9.2.0
+pytest-cov==7.1.0
+coverage==7.18.0

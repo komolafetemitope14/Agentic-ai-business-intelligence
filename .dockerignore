@@ -1,0 +1,62 @@
+# Git repository
+.git
+.gitignore
+
+# Python environments and caches
+.venv/
+venv/
+env/
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment variables and private credentials
+.env
+.env.*
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/.npmrc
+
+# Frontend has its own build context
+frontend/
+
+# Local application data
+data/uploads/
+data/processed/
+
+# Database files
+**/*.duckdb
+**/*.duckdb.wal
+**/*.sqlite
+**/*.sqlite3
+
+# Logs and temporary files
+logs/
+**/*.log
+**/*.swp
+**/*.swo
+**/*~
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Documentation and tests
+docs/
+backend/tests/
+README.md
+
+# Build output
+build/
+dist/
