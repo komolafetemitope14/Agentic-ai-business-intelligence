@@ -7,6 +7,11 @@ const backendUrl = (
 ).replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {
+  output:
+    process.env.BUILD_STANDALONE === "1"
+      ? "standalone"
+      : undefined,
+
   cacheComponents: true,
   partialPrefetching: true,
 
@@ -26,10 +31,6 @@ const nextConfig: NextConfig = {
       {
         source: "/api/backend/health",
         destination: `${backendUrl}/health`,
-      },
-      {
-        source: "/api/backend/api/v1/datasets/:path*",
-        destination: `${backendUrl}/api/v1/datasets/:path*`,
       },
     ];
   },

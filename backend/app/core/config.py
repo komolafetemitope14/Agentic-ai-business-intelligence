@@ -1,8 +1,15 @@
+import re
+
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import (
+    Field,
+    SecretStr,
+    field_validator,
+)
+
 from pydantic_settings import (
     BaseSettings,
     SettingsConfigDict,
@@ -36,6 +43,59 @@ class Settings(BaseSettings):
         "testing",
         "production",
     ] = "development"
+
+    # API security configuration
+
+    api_allowed_hosts: list[str] = Field(
+        default_factory=lambda: [
+            "localhost",
+            "127.0.0.1",
+            "testserver",
+        ],
+        min_length=1,
+        max_length=30,
+    )
+
+    api_docs_enabled: bool = True
+
+    @field_validator("api_allowed_hosts")
+    @classmethod
+    def validate_allowed_hosts(
+        cls,
+        hosts: list[str],
+    ) -> list[str]:
+        """Permit explicit DNS names and IPv4 hosts."""
+
+        normalized_hosts = []
+
+        label_pattern = re.compile(
+            r"[a-z0-9]"
+            r"(?:[a-z0-9-]{0,61}[a-z0-9])?"
+        )
+
+        for host in hosts:
+
+            normalized = host.strip().lower()
+
+            if not normalized or len(normalized) > 253:
+                raise ValueError(
+                    "Invalid allowed hostname."
+                )
+
+            if any(
+                not label_pattern.fullmatch(label)
+                for label in normalized.split(".")
+            ):
+                raise ValueError(
+                    "Allowed hosts must be explicit "
+                    "hostnames without schemes, "
+                    "ports, paths or wildcards."
+                )
+
+            if normalized not in normalized_hosts:
+                normalized_hosts.append(normalized)
+
+        return normalized_hosts
 
     # LLM provider configuration
 

@@ -1,4 +1,5 @@
 import json
+
 from pathlib import Path
 from uuid import UUID
 
@@ -8,14 +9,25 @@ from fastapi import (
     File,
     HTTPException,
     Query,
+    Request,
     UploadFile,
     status,
+)
+
+from fastapi.security import (
+    HTTPAuthorizationCredentials,
+)
+
+from backend.app.core.authentication import (
+    bearer_scheme,
+    require_principal,
 )
 
 from backend.app.services.ingestion import (
     DataIngestionError,
     DataIngestionService,
 )
+
 from backend.app.services.storage import (
     DatasetStorageService,
     StorageError,
@@ -24,31 +36,76 @@ from backend.app.services.storage import (
 
 router = APIRouter(
     prefix="/api/v1/datasets",
-    tags=["Datasets"]
+    tags=["Datasets"],
 )
 
 MAX_FILE_SIZE = 5 * 1024 * 1024
+
 MAX_PREVIEW_LIMIT = 100
 
 
-def get_storage_service() -> DatasetStorageService:
-    """Provide a dataset storage service."""
+def get_storage_service(
+    request: Request,
+    credentials:
+        HTTPAuthorizationCredentials | None = Depends(
+            bearer_scheme
+        ),
+) -> DatasetStorageService:
+    """Provide storage based on authenticated identity."""
+
+    upload_directory = getattr(
+        request.app.state,
+        "dataset_upload_directory",
+        None,
+    )
+
+    # The application factory explicitly initializes
+    # this attribute. Missing state must not silently
+    # disable authentication.
+
+    verifier = (
+        request.app.state.access_token_verifier
+    )
 
     try:
-        return DatasetStorageService()
+        if verifier is None:
 
-    except OSError as exc:
+            # Legacy localhost development mode.
+            # Authenticated datasets remain isolated
+            # under their separate owner directories.
+
+            if upload_directory is None:
+                return DatasetStorageService()
+
+            return DatasetStorageService(
+                upload_directory=upload_directory
+            )
+
+        principal = require_principal(
+            request,
+            credentials,
+        )
+
+        return DatasetStorageService.for_owner(
+            issuer=principal.issuer,
+            subject=principal.subject,
+            upload_directory=upload_directory,
+        )
+
+    except (StorageError, OSError) as exc:
         raise HTTPException(
             status_code=500,
-            detail="Unable to initialize dataset storage."
+            detail=(
+                "Unable to initialize dataset storage."
+            ),
         ) from exc
 
 
 def load_stored_dataset(
     dataset_id: UUID,
-    storage: DatasetStorageService
+    storage: DatasetStorageService,
 ):
-    """Load an existing dataset using its identifier."""
+    """Load an existing dataset within scoped storage."""
 
     try:
         file_path = storage.get_dataset_path(
@@ -58,7 +115,7 @@ def load_stored_dataset(
     except StorageError as exc:
         raise HTTPException(
             status_code=404,
-            detail="Dataset not found."
+            detail="Dataset not found.",
         ) from exc
 
     ingestion = DataIngestionService()
@@ -71,7 +128,7 @@ def load_stored_dataset(
     except DataIngestionError as exc:
         raise HTTPException(
             status_code=500,
-            detail="Unable to read stored dataset."
+            detail="Unable to read stored dataset.",
         ) from exc
 
     return dataframe
@@ -79,13 +136,13 @@ def load_stored_dataset(
 
 @router.post(
     "/upload",
-    status_code=status.HTTP_201_CREATED
+    status_code=status.HTTP_201_CREATED,
 )
 def upload_dataset(
     file: UploadFile = File(...),
     storage: DatasetStorageService = Depends(
         get_storage_service
-    )
+    ),
 ):
     """Upload and validate a CSV business dataset."""
 
@@ -95,7 +152,7 @@ def upload_dataset(
         if Path(filename).suffix.lower() != ".csv":
             raise HTTPException(
                 status_code=415,
-                detail="Only CSV files are supported."
+                detail="Only CSV files are supported.",
             )
 
         content = file.file.read(
@@ -105,13 +162,15 @@ def upload_dataset(
         if len(content) > MAX_FILE_SIZE:
             raise HTTPException(
                 status_code=413,
-                detail="File size exceeds the 5 MiB limit."
+                detail=(
+                    "File size exceeds the 5 MiB limit."
+                ),
             )
 
         if not content:
             raise HTTPException(
                 status_code=400,
-                detail="The uploaded file is empty."
+                detail="The uploaded file is empty.",
             )
 
         ingestion = DataIngestionService()
@@ -130,25 +189,30 @@ def upload_dataset(
             )
 
         except DataIngestionError as exc:
+
             storage.delete_dataset(dataset_id)
 
             raise HTTPException(
                 status_code=400,
-                detail=str(exc)
+                detail=str(exc),
             ) from exc
 
         return {
-            "message": "Dataset uploaded successfully.",
+            "message": (
+                "Dataset uploaded successfully."
+            ),
             "dataset_id": dataset_id,
             "filename": filename,
             "file_size_bytes": len(content),
-            "summary": summary
+            "summary": summary,
         }
 
     except (StorageError, OSError) as exc:
         raise HTTPException(
             status_code=500,
-            detail="Unable to process dataset storage."
+            detail=(
+                "Unable to process dataset storage."
+            ),
         ) from exc
 
     finally:
@@ -160,13 +224,13 @@ def get_dataset(
     dataset_id: UUID,
     storage: DatasetStorageService = Depends(
         get_storage_service
-    )
+    ),
 ):
-    """Retrieve metadata for an uploaded dataset."""
+    """Retrieve metadata for an owned dataset."""
 
     dataframe = load_stored_dataset(
         dataset_id,
-        storage
+        storage,
     )
 
     ingestion = DataIngestionService()
@@ -175,7 +239,7 @@ def get_dataset(
         "dataset_id": str(dataset_id),
         "summary": ingestion.get_dataset_summary(
             dataframe
-        )
+        ),
     }
 
 
@@ -185,21 +249,21 @@ def preview_dataset(
     limit: int = Query(
         default=10,
         ge=1,
-        le=MAX_PREVIEW_LIMIT
+        le=MAX_PREVIEW_LIMIT,
     ),
     offset: int = Query(
         default=0,
-        ge=0
+        ge=0,
     ),
     storage: DatasetStorageService = Depends(
         get_storage_service
-    )
+    ),
 ):
-    """Return a paginated preview of dataset records."""
+    """Return a paginated preview of owned dataset records."""
 
     dataframe = load_stored_dataset(
         dataset_id,
-        storage
+        storage,
     )
 
     total_rows = len(dataframe)
@@ -211,7 +275,7 @@ def preview_dataset(
     records = json.loads(
         preview.to_json(
             orient="records",
-            date_format="iso"
+            date_format="iso",
         )
     )
 
@@ -225,5 +289,5 @@ def preview_dataset(
             offset + len(records) < total_rows
         ),
         "columns": dataframe.columns.tolist(),
-        "records": records
+        "records": records,
     }

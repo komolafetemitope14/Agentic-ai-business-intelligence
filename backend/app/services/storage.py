@@ -1,5 +1,17 @@
+"""Dataset storage and authenticated ownership isolation."""
+
+import hashlib
+import json
+
 from pathlib import Path
 from uuid import UUID, uuid4
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+DEFAULT_UPLOAD_DIRECTORY = (
+    PROJECT_ROOT / "data" / "uploads"
+)
 
 
 class StorageError(Exception):
@@ -11,26 +23,77 @@ class DatasetStorageService:
 
     def __init__(
         self,
-        upload_directory: str | Path | None = None
+        upload_directory: str | Path | None = None,
     ):
-        project_root = Path(
-            __file__
-        ).resolve().parents[3]
-
         self.upload_directory = (
             Path(upload_directory)
             if upload_directory is not None
-            else project_root / "data" / "uploads"
+            else DEFAULT_UPLOAD_DIRECTORY
         )
 
         self.upload_directory.mkdir(
             parents=True,
-            exist_ok=True
+            exist_ok=True,
+            mode=0o700,
+        )
+
+    @classmethod
+    def for_owner(
+        cls,
+        issuer: str,
+        subject: str,
+        upload_directory: str | Path | None = None,
+    ) -> "DatasetStorageService":
+        """Construct storage scoped to a verified identity."""
+
+        if (
+            not isinstance(issuer, str)
+            or not isinstance(subject, str)
+            or not issuer.strip()
+            or not subject.strip()
+            or len(subject) > 255
+        ):
+            raise StorageError(
+                "Invalid dataset owner identity."
+            )
+
+        identity = json.dumps(
+            [issuer, subject],
+            ensure_ascii=True,
+            separators=(",", ":"),
+        )
+
+        owner_identifier = hashlib.sha256(
+            identity.encode("utf-8")
+        ).hexdigest()
+
+        root = (
+            Path(upload_directory)
+            if upload_directory is not None
+            else DEFAULT_UPLOAD_DIRECTORY
+        )
+
+        owners_directory = root / "owners"
+
+        owner_directory = (
+            owners_directory / owner_identifier
+        )
+
+        if (
+            owners_directory.is_symlink()
+            or owner_directory.is_symlink()
+        ):
+            raise StorageError(
+                "Invalid dataset storage namespace."
+            )
+
+        return cls(
+            upload_directory=owner_directory
         )
 
     def save_dataset(
         self,
-        content: bytes
+        content: bytes,
     ) -> tuple[str, Path]:
         """Save a dataset using a unique identifier."""
 
@@ -46,7 +109,9 @@ class DatasetStorageService:
                 try:
                     file.write(content)
                 except OSError:
-                    file_path.unlink(missing_ok=True)
+                    file_path.unlink(
+                        missing_ok=True
+                    )
                     raise
 
         except OSError as exc:
@@ -58,12 +123,14 @@ class DatasetStorageService:
 
     def get_dataset_path(
         self,
-        dataset_id: str
+        dataset_id: str,
     ) -> Path:
-        """Retrieve the path of an existing dataset."""
+        """Retrieve a dataset inside the current namespace."""
 
         try:
-            validated_id = str(UUID(dataset_id))
+            validated_id = str(
+                UUID(dataset_id)
+            )
 
         except (ValueError, TypeError) as exc:
             raise StorageError(
@@ -75,7 +142,10 @@ class DatasetStorageService:
             / f"{validated_id}.csv"
         )
 
-        if not file_path.is_file():
+        if (
+            file_path.is_symlink()
+            or not file_path.is_file()
+        ):
             raise StorageError(
                 "Dataset not found."
             )
@@ -84,9 +154,9 @@ class DatasetStorageService:
 
     def delete_dataset(
         self,
-        dataset_id: str
+        dataset_id: str,
     ) -> None:
-        """Delete a stored dataset."""
+        """Delete a dataset inside the current namespace."""
 
         file_path = self.get_dataset_path(
             dataset_id
