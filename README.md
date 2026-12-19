@@ -1,138 +1,119 @@
-# Agentic AI Business Intelligence Platform
+# Agentic AI Business Intelligence
 
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Frontend-3178C6?logo=typescript&logoColor=white)
-![Gemini](https://img.shields.io/badge/Gemini-LLM-4285F4)
-![Docker](https://img.shields.io/badge/Docker-Deployment-2496ED?logo=docker&logoColor=white)
-![Tests](https://img.shields.io/badge/Tests-2567_passed-brightgreen)
+![AI](https://img.shields.io/badge/AI-Gemini%20%7C%20RAG-4285F4)
+![Tests](https://img.shields.io/badge/Tests-2567%20passed-brightgreen)
 
-An end-to-end AI business intelligence application that transforms business datasets and organizational knowledge into analytical insights, interactive dashboards and evidence-linked management reports.
+An end-to-end business intelligence platform that turns datasets and business knowledge into interactive dashboards, natural-language analytical queries and evidence-linked management reports.
 
-Built to demonstrate **AI engineering, Solutions Architecture and Forward Deployed Engineering** through a working full-stack system that integrates data processing, language models, retrieval, agentic workflows, security and deployment.
+The project demonstrates AI engineering, solutions architecture and forward deployed engineering principles: integrating AI with real application services, validating results, securing user data and evaluating system behaviour.
 
-![Business intelligence dashboard displaying revenue, profit, orders and interactive revenue charts](docs/images/overview-kpis.png)
+![Business intelligence dashboard with synthetic sales KPIs](docs/images/overview-kpis.png)
 
-## Core capabilities
+## Features
 
-- **Data analytics:** CSV ingestion, automatic schema discovery, business KPIs and interactive dashboards.
-- **Text-to-SQL:** Gemini generates SQL from natural-language questions. SQLGlot and backend validation restrict execution, while DuckDB performs deterministic calculations.
-- **Retrieval-Augmented Generation (RAG):** Local embeddings and Qdrant retrieve relevant business definitions and policies with inspectable source citations.
-- **Agentic workflows:** LangGraph and Model Context Protocol (MCP) execute registered analytical tools and produce evidence-linked management reports.
-- **Authentication:** Auth0 sessions, backend JWT validation and user-specific dataset ownership.
-- **Evaluation and deployment:** Versioned benchmarks, optional LangSmith metadata export, Docker Compose and GitHub Actions.
+- **Business analytics:** Upload CSV datasets, inspect their schema, calculate KPIs and visualize revenue by region and product.
+- **AI Analyst:** Ask natural-language questions and receive validated SQL, database results and business explanations.
+- **Knowledge-grounded analysis (RAG):** Retrieve relevant business definitions and policies with traceable source references.
+- **Agent Workspace:** Generate an execution plan, invoke registered analytical tools via LangGraph or MCP, and produce evidence-linked management reports.
+- **Security and evaluation:** Auth0 authentication, dataset ownership, restricted SQL execution, automated benchmarks, optional LangSmith export and CI/CD.
 
-## System architecture
+## Architecture
 
 ```mermaid
 flowchart TD
     U[Business user] --> F[Next.js frontend]
-    A[Auth0] <-->|Authentication| F
+    F <-->|Sign-in and session| A[Auth0]
     F --> P[Server-side API proxy]
-    P --> B[FastAPI: authentication and ownership]
-    B --> DATA[Dataset ingestion and analytics]
+    P --> B[FastAPI: authentication and authorization]
     B --> Q[AI Analyst]
-    B --> AG[Gemini agent planning]
-    DOC[Business documents] --> EMB[Document chunking and local embeddings]
-    EMB --> V[(Qdrant)]
-    V --> R[Knowledge retrieval]
-    R --> Q
+    B --> AG[Agent Workspace]
+    B --> D[Dataset analytics]
     Q --> G[Gemini Text-to-SQL]
     G --> S[SQL validation]
-    AG --> LG[LangGraph]
-    AG --> M[MCP]
-    LG --> T[Registered analytical tools]
+    AG --> PL[Gemini planning]
+    PL --> LG[LangGraph]
+    PL --> M[MCP]
+    LG --> T[Registered tools]
     M --> T
-    T --> R
-    DATA --> D[(DuckDB)]
-    S --> D
-    T --> D
-    D --> O[Verified results and tool evidence]
-    R --> O
-    O --> REP[Explanations and management reports]
+    S --> DB[(DuckDB)]
+    D --> DB
+    T --> DB
+    DOC[Business documents] --> E[Chunking and local embeddings]
+    E --> V[(Qdrant)]
+    V --> R[Knowledge retrieval]
+    R --> Q
+    R --> T
+    DB --> O[Results and evidence]
+    O --> REP[Reports and explanations]
+    REP --> F
 ```
 
-[View the full architecture image](docs/images/architecture.png).
+[View the full architecture diagram](docs/images/architecture.png).
 
-The architecture separates AI reasoning from numerical execution. The model generates a query or plan; validated backend services perform the actual analytics. RAG supplies business context, while authentication and dataset ownership checks control access.
+## How AI is implemented
 
-## How the AI works
+| Component | How it works |
+|---|---|
+| Text-to-SQL | Gemini generates SQL using the dataset schema. SQLGlot and backend safeguards validate queries before DuckDB executes them. |
+| RAG | Documents are chunked and embedded locally using Sentence Transformers. LlamaIndex and Qdrant retrieve business context for the AI prompt. |
+| Agentic workflows | Gemini generates a bounded plan; LangGraph or MCP invokes approved analytics tools. Reports link findings to the tool evidence. |
+| Evaluation | Reference replay, retrieval benchmarks and live scenarios assess query correctness, tool results, citations and latency. Selected evaluation metadata can be exported to LangSmith. |
 
-**1. Secure Text-to-SQL.** The AI Analyst receives a question, prepares schema context and generates SQL. The backend validates tables, columns and permitted operations before query execution.
+The language model does not calculate financial totals itself. Numerical results come from database execution, while AI provides planning and interpretation.
 
-For example, *"What is the total revenue?"* generated:
+For example, asking **"What is the total revenue?"** produces validated SQL:
 
 ```sql
 SELECT SUM(revenue) AS total_revenue FROM sales;
 ```
 
-Verified result: **33,820**.
+The demonstration dataset returns **33,820**. With RAG enabled, the synthetic business policy also identifies Port Harcourt (3,700) and Ibadan (4,280) as below its 5,000 regional revenue threshold.
 
-**2. Knowledge-grounded analytics.** Markdown, text and PDF documents are extracted, split into token-aware chunks and embedded using `sentence-transformers/all-MiniLM-L6-v2`. LlamaIndex and Qdrant retrieve relevant knowledge for the AI prompt. The demonstration index contains three documents and seven 384-dimensional vectors.
-
-For *"Which regions are underperforming according to our business performance policy?"*, the retrieved synthetic policy specifies a revenue threshold below 5,000. Validated SQL returned:
-
-| Region | Revenue |
-|---|---:|
-| Port Harcourt | 3,700 |
-| Ibadan | 4,280 |
-
-**3. Agentic execution.** Gemini converts a business objective into a bounded execution plan. LangGraph or the local MCP integration invokes approved analytics tools. The reporting layer generates findings linked to actual tool results, rather than relying on invented numerical conclusions.
-
-![Completed LangGraph workflow showing a successful management report and evidence-linked findings](docs/images/langgraph-report.png)
-
-The same management-report objective was successfully tested in both execution modes using three tools: business metrics, regional revenue and product revenue.
-
-[View agent execution evidence and telemetry](docs/images/agent-execution-plan.png).
+![Completed LangGraph agent workflow with an evidence-linked management report](docs/images/langgraph-report.png)
 
 ## Technology stack
 
 | Layer | Technologies |
 |---|---|
-| Languages | Python, TypeScript, SQL, Bash, YAML |
-| Frontend | Next.js, React, Tailwind CSS, shadcn/ui, Plotly.js |
-| Backend and data | FastAPI, Pydantic, Pandas, DuckDB, SQLGlot |
-| AI and RAG | Gemini, LlamaIndex, Sentence Transformers, PyTorch, Qdrant, PyMuPDF |
-| Agents and observability | LangGraph, LangChain Core, MCP, LangSmith |
-| Identity and infrastructure | Auth0, Docker, Docker Compose, GitHub Actions |
-| Testing | Pytest, Vitest, TypeScript, ESLint |
+| Programming languages | Python, TypeScript, SQL, Bash |
+| Frontend | Next.js, React, Tailwind CSS, Plotly.js |
+| Backend and analytics | FastAPI, Pydantic, Pandas, DuckDB, SQLGlot |
+| AI and retrieval | Gemini, LlamaIndex, Sentence Transformers, PyTorch, Qdrant |
+| Agent orchestration | LangGraph, LangChain Core, Model Context Protocol (MCP) |
+| Security and infrastructure | Auth0, Docker, Docker Compose, GitHub Actions |
+| Testing and observability | Pytest, Vitest, LangSmith |
 
-## Verified results
+## Validation and results
 
-The included synthetic sales dataset contains 20 records and 10 columns.
+The project was tested on a synthetic sales dataset containing 20 records and 10 columns.
 
-| Business metric | Result |
-|---|---:|
-| Total revenue | 33,820 |
-| Total profit | 9,000 |
-| Profit margin | 26.61% |
-| Orders / units sold | 20 / 77 |
-| Leading region | Lagos — 14,110 |
-| Leading product | Laptop — 14,400 |
-
-| Evaluation | Observed result |
+| Verification | Result |
 |---|---|
-| Backend and frontend automated tests | 2,523 + 44 = **2,567 passed** |
-| SQL reference replay | 8/8 correct; one live benchmark case also passed |
-| RAG retrieval and abstention | 11/11 cases; Hit@1 and Hit@3: 100% on 10 retrieval cases |
+| Automated tests | 2,523 backend + 44 frontend = **2,567 passed** |
+| SQL reference replay | 8/8 correct |
+| RAG retrieval | 100% Hit@1 and Hit@3 on 10 synthetic retrieval questions |
 | Agent reference replay | 6/6 evaluations across both execution modes |
-| Live authenticated AI workflows | Text-to-SQL with RAG, LangGraph and MCP verified |
-| Docker deployment | Both services healthy |
-| Frontend quality | TypeScript and production build passed; ESLint had zero errors and one navigation warning |
+| Live AI | Authenticated Text-to-SQL, RAG, LangGraph and MCP verified |
+| Deployment | Local Docker services healthy |
 
-Reference replay verifies application execution, not general LLM accuracy. The small synthetic benchmark and individual live demonstrations are not evidence of enterprise-scale performance. See [evaluation documentation](docs/evaluation.md) for methodology and reproducibility.
+Sample results include total revenue of **33,820**, profit of **9,000**, profit margin of **26.61%** and leading revenue region Lagos (**14,110**).
+
+These are observed demonstration and benchmark results, not a guarantee of general model accuracy or production-scale performance. See the [evaluation guide](docs/evaluation.md) for methodology and reproducibility.
 
 ## Getting started
 
 ### Local Docker demonstration
 
-Requires Docker and Docker Compose. The base demonstration runs without authentication or paid AI calls.
+Requires Docker and Docker Compose. The base demonstration does not require paid AI calls or authentication.
 
 ```bash
 git clone https://github.com/komolafetemitope14/Agentic-ai-business-intelligence.git
 cd Agentic-ai-business-intelligence
 docker compose build
 
-# Prepare the knowledge index before starting the backend.
+# Build the knowledge index (initial setup downloads the embedding model).
 docker compose run --rm --no-deps \
     -e HF_HUB_OFFLINE=0 \
     -e TRANSFORMERS_OFFLINE=0 \
@@ -142,53 +123,20 @@ docker compose run --rm --no-deps \
 docker compose up -d --wait --wait-timeout 180
 ```
 
-Open [http://localhost:3002](http://localhost:3002) and upload `data/samples/sales.csv`. Initial indexing downloads the embedding model. Stop the stack with `docker compose stop` to preserve its volumes.
+Open [http://localhost:3002](http://localhost:3002) and upload `data/samples/sales.csv`. Stop with `docker compose stop` to preserve volumes.
 
-### Authenticated deployment and live AI
+For authenticated operation and live Gemini requests, stop the base stack and follow the [Auth0 authentication guide](docs/authentication.md). Configure your own tenant and credentials; never commit secrets.
 
-Follow the [Auth0 authentication guide](docs/authentication.md) to configure your own tenant, signing key and ignored environment files, start the authenticated Docker stack, and opt in to live Gemini requests. The authenticated stack uses a separate Compose project and persistent volumes. Stop the base demo first because both stacks use port 3002.
+## Security and scope
 
-### Native development
+Authentication, backend dataset isolation, bounded requests, read-only SQL restrictions and sanitized request logging are implemented. Dataset access was tested with two authenticated accounts.
 
-Requires Python 3.12, uv, Node.js 22 and npm. From the repository root:
+Use synthetic or non-sensitive data: questions, schema, selected results and knowledge excerpts may be sent to an external AI provider with user acknowledgement. This is a locally verified demonstration, not a publicly deployed production service. Public HTTPS hosting, signing-key rotation, physical CUDA testing and independent security review remain future work.
 
-```bash
-uv venv --python 3.12
-source .venv/bin/activate
-uv pip install -r backend/requirements-cpu.txt
-uv pip install -r backend/requirements-dev.txt
-```
+## Documentation
 
-Copy `.env.example` to `.env` if it does not already exist and configure provider credentials privately. Index the knowledge base with `EMBEDDING_LOCAL_FILES_ONLY=false python -m backend.scripts.index_knowledge`, then start the backend:
+- [Authentication and authenticated Docker deployment](docs/authentication.md)
+- [AI evaluation and observability](docs/evaluation.md)
+- [System architecture](docs/images/architecture.png)
 
-```bash
-python -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-In a second terminal, run `cd frontend && npm ci && npm run dev -- --hostname 127.0.0.1 --port 3001`.
-
-## Security and limitations
-
-The platform implements read-only SQL validation, restricted database execution, bounded requests, HTTP security headers, server-side token verification and backend-enforced dataset ownership. Two authenticated accounts were used to verify isolation.
-
-Use synthetic or non-sensitive data. Selected questions, schema information, query results and retrieved excerpts may be transmitted to an external AI provider with user acknowledgement.
-
-This is an authenticated **local demonstration**. CPU embeddings were verified on a ThinkPad T480; physical NVIDIA CUDA testing, public HTTPS deployment, automatic signing-key rotation, production identity management and independent security review remain future improvements.
-
-## Project structure
-
-```text
-backend/         FastAPI, analytics, AI, security, evaluation and tests
-frontend/        Next.js UI, authenticated API proxy and tests
-data/            Synthetic sample data, knowledge documents and benchmark
-docs/            Authentication, evaluation and demonstration images
-scripts/         Authenticated Docker startup script
-compose*.yaml    Docker Compose configurations
-.github/         Continuous integration
-```
-
-## Author
-
-**Temitope Komolafe** — AI Engineering · Cloud and Solutions Architecture · Forward Deployed Engineering
-
-[GitHub](https://github.com/komolafetemitope14) | [License](LICENSE)
+Developed by **Temitope Komolafe** | [GitHub](https://github.com/komolafetemitope14)
